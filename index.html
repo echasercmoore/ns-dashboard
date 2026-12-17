@@ -271,6 +271,7 @@ th.r,td.r{text-align:right}
 .chip-red{color:#F27281;background:var(--red-soft)}
 .chip-blue{color:var(--blue);background:rgba(91,143,214,.14)}
 .region-chip{font-size:10px;padding:2px 8px;white-space:nowrap}
+.permit-chip{font-size:10px;padding:2px 7px;letter-spacing:.04em}
 .date-row{display:flex;align-items:stretch;gap:6px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--midnight-2)}
 .seg-btn{background:transparent;border:0;color:var(--silver-dim);font-family:var(--font-body);font-size:11.5px;font-weight:700;padding:0 11px;cursor:pointer;transition:background .15s,color .15s;white-space:nowrap}
@@ -659,20 +660,26 @@ tr.detail-row td{padding:0;border-bottom:1px solid rgba(46,46,51,.55)}
       </div>
       <div class="table-scroll"><table id="tblCarriers"><thead><tr>
         <th>Carrier</th><th class="r">Loads</th><th class="r">Total Pay</th><th class="r">Avg Pay/Load</th>
-        <th class="r">Avg Miles</th><th class="r">Avg $/Mile</th><th>Status</th><th class="r">Email</th>
+        <th class="r">Avg Miles</th><th class="r">Avg $/Mile</th><th>Status</th><th>Permits</th><th class="r">Email</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
     <div class="card mt">
       <div class="card-h">
         <div class="card-h-text">
           <span class="eyebrow">Search all carriers</span>
+          <span class="card-note">Lane search lists carriers that have run a matching lane, with totals for those loads only</span>
         </div>
-        <input class="searchbox" id="carrierSearch" placeholder="Search carrier name…">
-        <button class="btn-export" onclick="exportRawRows(filteredRows(),'carriers-detail')">Export CSV</button>
+        <div class="lane-search-row">
+          <input class="searchbox" id="carrierSearchOrigin" placeholder="Origin (city or state)…">
+          <span class="lane-search-arrow">→</span>
+          <input class="searchbox" id="carrierSearchDest" placeholder="Destination (city or state)…">
+          <input class="searchbox" id="carrierSearch" placeholder="Carrier name…">
+        </div>
+        <button class="btn-export" onclick="exportRawRows(carrierSearchRows(),'carriers-detail')">Export CSV</button>
       </div>
       <div class="table-scroll"><table id="tblCarrierSearch"><thead><tr>
         <th>Carrier</th><th class="r">Loads</th><th class="r">Total Pay</th><th class="r">Avg Pay/Load</th>
-        <th class="r">Avg Miles</th><th class="r">Avg $/Mile</th><th>Status</th><th class="r">Email</th>
+        <th class="r">Avg Miles</th><th class="r">Avg $/Mile</th><th>Status</th><th>Permits</th><th class="r">Email</th>
       </tr></thead><tbody></tbody></table></div>
       <p class="faint mt" id="carrierSearchNote"></p>
     </div>
@@ -789,6 +796,22 @@ function gvizCsvUrl(tabName){
 let DATA = null;
 let BASELINE = new Set();
 let CARRIER_EMAILS = {};
+/* Alcohol transportation permits on file per carrier, keyed by normalized
+   carrier name (uppercase, single-spaced). Source: Stateside Q1 Carrier
+   Outreach workbook — "License on file" (state codes) and its status
+   detail. Carriers not listed here hold no permit we know of. Regenerate
+   this block when the outreach file is refreshed. */
+const CARRIER_PERMITS = {"MAJOR LEAGUE TRUCKING INC":{"s":"NC","d":"NC: Active"},"VIRVISAF COMPANY LLC":{"s":"OK","d":"OK: Active"},"ACG FREIGHT INC":{"s":"NC","d":"NC: Active"},"AMERICAN TRANSPORT SERVICES LLC":{"s":"NC","d":"NC: Active"},"K NATIONAL LINE INC":{"s":"NC","d":"NC: Active"},"TITAN TRANSPORT, LLC":{"s":"NC","d":"NC: Active"},"IDEAL XPRESS, LLC":{"s":"NC","d":"NC: Active"},"NM EXPRESS INC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"CLOUDTRUCKS LLC":{"s":"KY, MA, NC, OK, PA","d":"KY: In Network; MA: Issued; NC: Active; OK: Active; PA: Active"},"TRANSCORP NATIONAL INC":{"s":"KY","d":"KY: In Network"},"COLUMBIA FREIGHT LLC":{"s":"KY","d":"KY: In Network"},"EVOLUTION EXPRESS LLC":{"s":"KY","d":"KY: In Network"},"JOHAL CARRIER INC":{"s":"KY","d":"KY: In Network"},"SPEED TRANSIT CORP":{"s":"KY","d":"KY: In Network"},"NORCO CORP":{"s":"KY","d":"KY: In Network"},"IMPEL TRANSPORT INC":{"s":"KY","d":"KY: In Network"},"EDJ TRUCKING INC":{"s":"KY","d":"KY: In Network"},"STEPUPLOGISTICS LLC":{"s":"KY","d":"KY: Out of Network"},"QUALITY FREIGHT LINE INC.":{"s":"NC","d":"NC: Active; PA: Expired Dec 31,2024"},"MAG CARRIERS, LLC":{"s":"NC","d":"NC: Active"},"NORTHRIDGE EXPRESS INC.":{"s":"KY","d":"KY: In Network"},"DEKNIGHT ENTERPRISES":{"s":"PA","d":"PA: Active"},"RFS GROUP INC":{"s":"NC","d":"NC: Active"},"STATUS TRANSPORTATION CORP":{"s":"NC","d":"NC: Active"},"JAKE TRANSPORTATION INC":{"s":"KY, NC, NJ","d":"KY: In Network; NC: Active; NJ: Active"},"HARRIS TRUCKING LLC":{"s":"NC","d":"NC: Active; OK: Expired 06/17/2022"},"BELLAVANCE TRUCKING":{"s":"KY, MA","d":"KY: In Network; MA: Issued"},"HMD TRUCKING, INC.":{"s":"KY, PA","d":"KY: In Network; PA: Active"},"OROZCO TRUCKING INC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"VS CARRIERS":{"s":"KY","d":"KY: In Network"},"US BEST CARRIER INC":{"s":"KY","d":"KY: In Network"},"CADENCE PREMIER CARGO INC":{"s":"KY","d":"KY: In Network"},"AMONGUS TRANSPORTATION INC":{"s":"KY","d":"KY: In Network"},"FINCO TRUCKING INC":{"s":"KY, OK","d":"KY: In Network; OK: Active"},"YLM LOGISTICS INCORPORATED":{"s":"KY","d":"KY: In Network"},"QUALITY WHEELS INC":{"s":"KY","d":"KY: In Network"},"MIG-WAY, INC.":{"s":"KY","d":"KY: In Network"},"YANKEE FREIGHT SYSTEMS LLC":{"s":"KY","d":"KY: In Network"},"POLET TRANSPORT INC":{"s":"KY","d":"KY: In Network"},"ROADRUNNER FREIGHT INC":{"s":"KY","d":"KY: Out of Network"},"INTERSTATE FREIGHTS LLC":{"s":"KY","d":"KY: In Network"},"FREIGHT ONE ENTERPRISES LLC":{"s":"KY","d":"KY: In Network"},"INKA GROUP":{"s":"KY","d":"KY: In Network"},"SABR CARGO INC":{"s":"KY","d":"KY: In Network"},"KOTTKE TRUCKING, INC.":{"s":"KY","d":"KY: In Network"},"ALVIL TRUCKING INC":{"s":"KY","d":"KY: In Network"},"SILVER TRUCKING LLC":{"s":"KY","d":"KY: In Network"},"ROXOR INC":{"s":"KY","d":"KY: In Network"},"GOOD WAY TRUCKING INC":{"s":"KY","d":"KY: In Network"},"AGI TRUCKING LLC":{"s":"KY","d":"KY: In Network"},"NUC EXPRESS INC":{"s":"KY","d":"KY: In Network"},"MB GLOBAL LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"VOKAS CARGO CORP":{"s":"KY","d":"KY: In Network"},"LOGEX TRANSPORTATION":{"s":"KY","d":"KY: In Network"},"CARRY TRANSPORTATION INC.":{"s":"KY","d":"KY: In Network"},"GOLDLINE CARRIERS INC":{"s":"KY","d":"KY: In Network"},"TEN-EIGHT INC":{"s":"KY","d":"KY: In Network"},"PAM INTERNATIONAL INC":{"s":"KY","d":"KY: In Network"},"EMMANUEL TRUCK EXPRESS":{"s":"NC","d":"NC: Active"},"3 RUSTY NAILS INC":{"s":"NC","d":"NC: Active"},"JUDGE BRO TRUCKING":{"s":"NC","d":"NC: Active"},"CAROLINA CARGO INC":{"s":"NC","d":"NC: Active"},"ARMSTRONG TRANSPORTATION LLC":{"s":"NC","d":"NC: Active"},"Z TRANSPORTATION INC.":{"s":"NC","d":"NC: Active"},"HART TO HART LOGISTICS LLC":{"s":"NC","d":"NC: Active"},"HOLLAND TRANSFER CO":{"s":"NC","d":"NC: Active"},"CHESTNUT EXPRESS":{"s":"NC","d":"NC: Active"},"LAVALLE TRANSPORTATION INC.":{"s":"NC","d":"NC: Active"},"JEM LOGISTICS":{"s":"NC","d":"NC: Active"},"PRIORITY TRUCKING LLC":{"s":"NC","d":"NC: Active"},"ARROW TRANSPORTATION LLC":{"s":"NC","d":"NC: Active"},"DOWNEAST SHIPPING LLC":{"s":"NC","d":"NC: Active"},"GRAND SLAM TRUCKING LLC":{"s":"NC","d":"NC: Active"},"SERENITY TRUCKING LLC":{"s":"NC","d":"NC: Active"},"GLYNDEN BLU LOGISTICS":{"s":"NC","d":"NC: Active"},"NORDESTE TRANSPORTATION COMPANY INC":{"s":"NC","d":"NC: Active"},"OAK ISLAND TRANSPORT":{"s":"NC","d":"NC: Active"},"TRANSEND CORP":{"s":"NC","d":"NC: Active"},"TRANSPORTING CARS CHAMPION":{"s":"NC","d":"NC: Active"},"VOLPE DEDICATED INC":{"s":"NC","d":"NC: Active; PA: Expired Dec 31,2024"},"V & S MIDWEST CARRIERS CORP":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"WINNERS TRANSPORTATION LLC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"BEEMAC TRUCKING LLC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"BEST LOGISTIC SOLUTIONS LLC":{"s":"KY, NC, OK","d":"KY: In Network; NC: Active; OK: Active"},"AGA EXPRESS LLC":{"s":"KY","d":"KY: In Network"},"MANDALAY TRANSPORTATION LLC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"ZIMMERMAN TRUCK LINES, INC.":{"s":"NC, PA","d":"NC: Active; PA: Active"},"BROTHERS TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"MARBLE CITY LOGISTICS LLC":{"s":"KY","d":"KY: In Network"},"ADUT GLOBAL LLC":{"s":"KY","d":"KY: In Network"},"AXIOM LOGISTICS TRUCKING CORP":{"s":"NC","d":"NC: Active"},"KGZ TRANSPORT CORP":{"s":"MA","d":"MA: Issued"},"NORTH STATE TRANSPORTATION LLC":{"s":"NC","d":"NC: Active"},"TRUCK ONE LLC":{"s":"KY","d":"KY: In Network"},"UNILINE INC":{"s":"KY","d":"KY: In Network"},"DAB TRUCKING SERVICES COMPANY":{"s":"KY","d":"KY: In Network"},"LUCKY TRANSPORTATION LLC":{"s":"KY","d":"KY: In Network"},"SSD TRANSPORT INC":{"s":"KY","d":"KY: In Network"},"ADA LOGISTICS CORP":{"s":"KY","d":"KY: In Network"},"JOHAL TRANSPORT INC":{"s":"KY","d":"KY: In Network"},"TIRUS INC.":{"s":"KY","d":"KY: In Network"},"11K TRANSPORT INC":{"s":"KY","d":"KY: In Network"},"ALLYS EXPRESS LLC":{"s":"KY","d":"KY: In Network"},"BLUE FLAG TRANSPORTATION INC":{"s":"KY","d":"KY: Out of Network"},"DAGGETT TRUCK LINE INC":{"s":"KY","d":"KY: In Network"},"GOOD LUCK TRUCKING LLC":{"s":"KY","d":"KY: Out of Network"},"PEAK SUPPLY CHAIN SOLUTIONS":{"s":"KY","d":"KY: In Network"},"PRINCE TRANSPORTATION INC":{"s":"KY","d":"KY: In Network"},"SANDHU TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"SK TRANSPORTATION AND LOGISTICS LLC":{"s":"KY","d":"KY: In Network"},"TRIUMPH LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"KRAKEN LLC":{"s":"PA","d":"PA: Active"},"BCP TRANSPORTATION INC.":{"s":"PA","d":"PA: Active"},"ATLANTIC TRANSPORT LLC":{"s":"NC","d":"NC: Active"},"AVALA EXPRESS LLC":{"s":"KY","d":"KY: In Network"},"RB HUMPHREYS, INC.":{"s":"NC","d":"NC: Active"},"BATTH TRUCKING INC":{"s":"NC","d":"NC: Active"},"CDC TRANSPORTATION INC":{"s":"NC","d":"NC: Active"},"ACE TRUCKING INC":{"s":"NC, PA","d":"NC: Active; PA: Active"},"GARRIDO INTERNATIONAL INC":{"s":"PA","d":"PA: Active"},"MURAMASTER EXPRESS INC":{"s":"NC","d":"NC: Active"},"E.C.D. SERVICES, INC.":{"s":"PA","d":"PA: Active"},"JB TRUCKING INC":{"s":"NC","d":"NC: Active"},"NARO ENTERPRISES INC":{"s":"PA","d":"PA: Active"},"PERFECTION TRANSPORT LLC":{"s":"NC","d":"NC: Active"},"EM CARGO LLC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"MAYBACH INTERNATIONAL GROUP LLC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"MILSPED FREIGHT LLC":{"s":"KY, PA","d":"KY: In Network; PA: Active"},"TRC FREIGHT INC":{"s":"KY","d":"KY: In Network"},"LJM INTERNATIONAL LLC":{"s":"KY, MA","d":"KY: In Network; MA: Issued"},"FREIGHT LINES INC":{"s":"NC","d":"NC: Active"},"VTS TRANSPORTATION INC":{"s":"KY, PA","d":"KY: In Network; PA: Active"},"KASS FREIGHT LINES INC":{"s":"KY, PA","d":"KY: In Network; PA: Active"},"TRUE BLUE SYSTEMS INC":{"s":"OK","d":"OK: Active"},"ROGUE CARRIER INC":{"s":"KY","d":"KY: In Network"},"DENVER CARGO INC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"CALIFORNIA OVERLAND LTD":{"s":"KY","d":"KY: In Network"},"MIKI EXPRESS LLC":{"s":"KY","d":"KY: In Network"},"B & B TRUCKING":{"s":"KY","d":"KY: Out of Network"},"VALLEY EXPRESS INC.":{"s":"KY","d":"KY: In Network"},"NICE GUYS LLC":{"s":"KY","d":"KY: In Network"},"ROAD LEGENDS":{"s":"KY","d":"KY: In Network"},"BRITE LOGISTICS":{"s":"KY","d":"KY: In Network"},"AV XPRESS LTD":{"s":"KY","d":"KY: In Network"},"UGN LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"VIVA EXPRESS INC.":{"s":"KY","d":"KY: In Network"},"FREIGHT LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"HIGH CLASS TRANSPORTATION INC":{"s":"KY","d":"KY: In Network"},"NIS FREIGHT LLC":{"s":"KY","d":"KY: In Network"},"OCTAGON GROUP INC":{"s":"KY","d":"KY: In Network"},"KMS EXPRESS INC":{"s":"KY","d":"KY: In Network"},"BENEFIT TRUCKING, LLC":{"s":"KY","d":"KY: In Network"},"LAVA FREIGHT INC":{"s":"KY","d":"KY: In Network"},"VITAR EXPRESS INC":{"s":"KY","d":"KY: In Network"},"NORTH SHORE FREIGHT LLC":{"s":"KY","d":"KY: In Network"},"DERBY LOGISTICS SYSTEMS INC":{"s":"KY","d":"KY: In Network"},"ARTUR EXPRESS INCORPORATED":{"s":"KY","d":"KY: In Network"},"BARLOW TRUCK LINES, INC.":{"s":"KY","d":"KY: In Network"},"BF PRIME LLC":{"s":"KY","d":"KY: In Network"},"KEEN CARGO INC":{"s":"KY","d":"KY: In Network"},"GUARDIAN EXPRESS INC":{"s":"KY","d":"KY: In Network"},"YOPO EXPEDITE INC":{"s":"KY","d":"KY: In Network"},"GS TRUCKING":{"s":"KY","d":"KY: Out of Network"},"MAD DUCK LLC":{"s":"KY","d":"KY: In Network"},"STRAIGHT THROUGH LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"G & Y TRANS INC":{"s":"KY","d":"KY: In Network"},"IIK TRANSPORT, INC.":{"s":"KY","d":"KY: In Network"},"PREET CARRIER INC":{"s":"KY","d":"KY: In Network"},"SHARK FREIGHT TRUCKING INC":{"s":"KY","d":"KY: In Network"},"FIDA LLC":{"s":"KY","d":"KY: In Network"},"KUKLISH TRANS INC":{"s":"KY","d":"KY: In Network"},"DM EXPRESS LLC":{"s":"KY","d":"KY: In Network"},"MDO TRANSPORTATION LLC":{"s":"KY","d":"KY: In Network"},"PAKI LOGISTICS LLC":{"s":"KY","d":"KY: In Network"},"RMB TRANSGROUP LLC":{"s":"KY","d":"KY: In Network"},"YORGO LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"ARIES LOGISTICS LLC":{"s":"KY","d":"KY: Out of Network"},"DAYSPRING INC":{"s":"KY","d":"KY: In Network"},"K PRO INC":{"s":"KY","d":"KY: In Network"},"LALAI TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"MCCONNELL TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"YPZ TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"GOOD SOURCE TRUCKING INC":{"s":"KY","d":"KY: In Network"},"KURTEX LOGISTICS INC":{"s":"KY","d":"KY: In Network; OK: Expired 10/10/2025"},"3 LIONS LOGISTICS INC":{"s":"MA","d":"MA: Issued"},"LINDSEY'S FREIGHT LLC":{"s":"NC","d":"NC: Active"},"SEMINOLE EXPRESS":{"s":"KY","d":"KY: In Network"},"BG XPRESS LLC":{"s":"KY","d":"KY: In Network"},"R & D EXPRESS LLC":{"s":"NC","d":"NC: Active"},"AVIX TRANSPORTATION LLC":{"s":"KY","d":"KY: In Network"},"BEK TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"COMMODITY HAULERS EXPRESS":{"s":"NC","d":"NC: Active"},"AAS LOGISTICS LLC":{"s":"KY","d":"KY: Out of Network"},"KA LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"KEL TRANS INC":{"s":"KY","d":"KY: In Network"},"AMINA TRANS LLC":{"s":"KY","d":"KY: In Network"},"COMPASS FREIGHT SYSTEMS INC":{"s":"KY, OK","d":"KY: In Network; OK: About to Expire"},"GINGRICH FARMS TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"JEEP TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"L.A.N.D. TRANSPORTATION INC":{"s":"NC","d":"NC: Active"},"NO STRESS CARRIERS LLC":{"s":"KY","d":"KY: In Network"},"PROFORWARD INC":{"s":"NC","d":"NC: Active"},"RC TRANSPORTATION & FREIGHT LLC":{"s":"KY","d":"KY: In Network"},"RIGHT CHOICE TRANSPORT INC":{"s":"KY","d":"KY: In Network"},"WARAICH BROS CARRIER INC":{"s":"KY","d":"KY: In Network"},"AAA TRANSPORT, LLC":{"s":"KY","d":"KY: Out of Network"},"GOLDEN CARRIERS INC":{"s":"KY","d":"KY: In Network"},"JOHAL TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"MIDWEST XPRESS INC.":{"s":"KY","d":"KY: In Network"},"SHERDOR TRANSPORTATION":{"s":"KY","d":"KY: In Network"},"BISKA INC":{"s":"KY","d":"KY: In Network"},"GS TRUCKING LLC":{"s":"KY","d":"KY: Out of Network"},"ON TRACK TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"BESS TRUCKING LLC":{"s":"NC","d":"NC: Active"},"MBS TRANS INC":{"s":"KY","d":"KY: In Network"},"4J EXPRESS LLC":{"s":"KY","d":"KY: In Network"},"A&A TRUCKING LLC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"ANDY TRANSPORT LLC":{"s":"NC","d":"NC: Active"},"OHIO TRANSPORT CORP":{"s":"KY","d":"KY: In Network"},"UNITED FREIGHT LINES INC":{"s":"KY","d":"KY: In Network"},"SCHWARZ LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"DREAM BIG TRANSPORTATION INC":{"s":"KY","d":"KY: Out of Network"},"MEGA TRANS GROUP LLC":{"s":"KY","d":"KY: In Network"},"Z2 LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"SANDHU BROS LLC":{"s":"KY","d":"KY: In Network"},"GS TRUCKING COMPANY INC":{"s":"KY","d":"KY: Out of Network"},"H T BAR INC":{"s":"KY","d":"KY: In Network"},"BINDRA TRUCKING INC":{"s":"KY","d":"KY: In Network"},"MAGA TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"FLOREZ TRUCKING LLC":{"s":"PA","d":"PA: Active"},"ROAD STAR LOGISTICS INC":{"s":"KY","d":"KY: In Network"},"BONY TRANSPORTATION":{"s":"KY","d":"KY: In Network"},"ALF TRUCKING LLC":{"s":"NC","d":"NC: Active"},"D-TRANS LLC":{"s":"NC","d":"NC: Active"},"K.N.M. TRANSPORT INC":{"s":"KY","d":"KY: In Network"},"ERIC MOSER":{"s":"PA","d":"PA: Safekeeping"},"F2 FREIGHT GROUP INC.":{"s":"MA","d":"MA: Issued"},"KEY TRANSPORTATION INC":{"s":"KY","d":"KY: In Network"},"TRINITY TRANSPORT INC":{"s":"NC","d":"NC: Active"},"ALABAMA MOTOR EXPRESS, INC.":{"s":"KY, PA","d":"KY: In Network; PA: Active"},"LEMBERG GROUP INC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"POLMAN TRANSFER INC":{"s":"KY, PA","d":"KY: In Network; PA: Active"},"LAUT TRANSPORTATION INC":{"s":"KY","d":"KY: In Network"},"MORRISTOWN DRIVERS SERVICE, INC.":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"IMG TRUCKING INC":{"s":"KY, NC","d":"KY: In Network; NC: Active"},"FATEH TRUCKING LLC":{"s":"KY","d":"KY: Out of Network"},"AAA FREIGHT INC":{"s":"KY","d":"KY: In Network"},"AAA TRANSPORT LLC":{"s":"KY","d":"KY: Out of Network"},"TRANSKOP LLC":{"s":"KY","d":"KY: In Network"},"NATIONWIDE FREIGHT, INC.":{"s":"KY","d":"KY: In Network"},"K & S TRANS LLC":{"s":"KY","d":"KY: In Network"},"AC TRUCKING LLC":{"s":"KY","d":"KY: In Network"},"PEGASI TRANSPORTATION INC":{"s":"KY","d":"KY: In Network"},"TIME DC":{"s":"KY","d":"KY: In Network"},"EXPRESS CR INC":{"s":"KY","d":"KY: Out of Network"},"FORSAGE INC":{"s":"KY","d":"KY: In Network"},"US FREIGHT LINES":{"s":"KY","d":"KY: In Network"},"BIA GROUP INC":{"s":"KY","d":"KY: In Network"},"CONNECTION TRANSPORT LLC":{"s":"KY","d":"KY: In Network"},"MAX CARRIERS INC":{"s":"KY","d":"KY: In Network"}};
+function carrierKey(name){ return (name||'').trim().toUpperCase().replace(/\s+/g,' '); }
+function carrierPermits(name){ return CARRIER_PERMITS[carrierKey(name)] || null; }
+/* State chips for the Permits column — one gold chip per state, with the
+   permit status detail on hover; a dim dash when none are on file. */
+function permitChipsHtml(name){
+  const p = carrierPermits(name);
+  if(!p) return `<span class="dim" title="No alcohol permit on file">—</span>`;
+  const detail = (p.d||'').replace(/"/g,'&quot;');
+  return p.s.split(', ').map(st=>`<span class="chip chip-gold permit-chip" title="${detail}">${st}</span>`).join(' ');
+}
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt$ = v => '$' + Math.round(v).toLocaleString('en-US');
@@ -2637,8 +2660,23 @@ function renderLaneSearch(){
 
 /* Click-to-expand: show lanes run + volumes for a carrier, for the current
    filter scope. Uses event delegation since rows are re-rendered on filter change. */
-function renderCarrierDetail(carrier, targetId){
-  const laneMap = (window.__carrierLaneMap || {})[carrier] || {};
+/* Per-carrier lane breakdown (loads, $, customers) from a set of rows. */
+function buildCarrierLaneMap(rows){
+  const map = {};
+  rows.forEach(r=>{
+    const c = DATA.carriers[r[R.ca]], lane = DATA.lanes[r[R.ln]];
+    if(!map[c]) map[c] = {};
+    if(!map[c][lane]) map[c][lane] = {lane, n:0, miles:0, rev:0, cost:0, margin:0, lastShip:null, custs:new Set()};
+    const o = map[c][lane];
+    o.n++; o.miles += r[R.mi]; o.rev += r[R.rev]; o.cost += r[R.cost]; o.margin += r[R.mgn];
+    o.custs.add(DATA.custs[r[R.cu]]);
+    if(!o.lastShip || r[R.sd]>o.lastShip) o.lastShip = r[R.sd];
+  });
+  return map;
+}
+function renderCarrierDetail(carrier, targetId, scope){
+  const source = scope==='search' ? (window.__carrierLaneMapSearch || window.__carrierLaneMap) : window.__carrierLaneMap;
+  const laneMap = (source || {})[carrier] || {};
   const laneRows = Object.values(laneMap).sort((a,b)=>b.n-a.n);
   const cell = document.getElementById(targetId).querySelector('td');
   if(!laneRows.length){
@@ -2646,17 +2684,24 @@ function renderCarrierDetail(carrier, targetId){
     return;
   }
   const shown = laneRows.slice(0,15);
-  const rowsHtml = shown.map(l=>`<tr><td class="lane-name" title="${l.lane}">${l.lane}</td>
+  const rowsHtml = shown.map(l=>{
+    const custList = Array.from(l.custs||[]).sort();
+    const custLabel = custList.length>1 ? 'Multiple' : titleCaseName(custList[0]||'');
+    const custTitle = custList.map(titleCaseName).join(', ').replace(/"/g,'&quot;');
+    return `<tr><td class="lane-name" title="${l.lane}">${l.lane}</td>
+    <td class="dim" title="${custTitle}">${custLabel}</td>
     <td class="r num">${l.n}</td>
     <td class="r num dim">${fmtNum(l.miles/l.n)}</td>
     <td class="r num">${fmt$(l.rev/l.n)}</td>
     <td class="r num dim">${fmt$(l.cost/l.n)}</td>
     <td class="r num ${l.margin/l.n>=0?'':'neg'}">${fmt$(l.margin/l.n)}</td>
-    <td class="r num dim">${shipDateLabel(l.lastShip)}</td></tr>`).join('');
+    <td class="r num dim">${shipDateLabel(l.lastShip)}</td></tr>`;
+  }).join('');
   const moreNote = laneRows.length>15 ? `<div class="faint mt">+ ${laneRows.length-15} more lane${laneRows.length-15===1?'':'s'} not shown</div>` : '';
+  const scopeTxt = scope==='search' && carrierLaneSearchActive() ? 'matching lanes only' : 'current filter scope';
   cell.innerHTML = `<div class="detail-wrap">
-    <div class="detail-title">Lanes run — ${carrier} — current filter scope</div>
-    <table><thead><tr><th>Lane</th><th class="r">Loads</th><th class="r">Avg Miles</th><th class="r">Avg Revenue/Load</th><th class="r">Avg Cost/Load</th><th class="r">Avg Margin/Load</th><th class="r">Last Shipment</th></tr></thead>
+    <div class="detail-title">Lanes run — ${carrier} — ${scopeTxt}</div>
+    <table><thead><tr><th>Lane</th><th>Customer</th><th class="r">Loads</th><th class="r">Avg Miles</th><th class="r">Avg Revenue/Load</th><th class="r">Avg Cost/Load</th><th class="r">Avg Margin/Load</th><th class="r">Last Shipment</th></tr></thead>
     <tbody>${rowsHtml}</tbody></table>${moreNote}</div>`;
 }
 function wireCarrierExpand(tbodySelector){
@@ -2670,7 +2715,7 @@ function wireCarrierExpand(tbodySelector){
     const detailRow = document.getElementById(targetId);
     const wasHidden = detailRow.classList.contains('hide');
     if(wasHidden){
-      renderCarrierDetail(row.dataset.carrier, targetId);
+      renderCarrierDetail(row.dataset.carrier, targetId, row.dataset.scope);
     }
     detailRow.classList.toggle('hide');
     row.classList.toggle('expanded');
@@ -2693,7 +2738,9 @@ function emailButtonHtml(carrierName){
   if(!email) return `<span class="email-btn email-btn-disabled" title="No email on file">Email</span>`;
   return `<a class="email-btn" href="mailto:${email}" onclick="event.stopPropagation()" title="${email}">Email</a>`;
 }
-function carrierRowHtml(o){
+/* scope = 'search' marks rows in the lane-filtered search table so their
+   drill-down reads the lane-scoped breakdown rather than the full one. */
+function carrierRowHtml(o, scope){
   const asOfWeek = window.__carriersAsOfWeek;
   const firstWk = carrierFirstWeek[o.carrier];
   let isNew = false;
@@ -2702,7 +2749,7 @@ function carrierRowHtml(o){
     isNew = daysSince >= 0 && daysSince <= NEW_WINDOW_DAYS;
   }
   const targetId = 'carrierDetail'+(carrierRowSeq++);
-  return `<tr class="carrier-row" data-carrier="${o.carrier.replace(/"/g,'&quot;')}" data-target="${targetId}">
+  return `<tr class="carrier-row" data-carrier="${o.carrier.replace(/"/g,'&quot;')}" data-target="${targetId}"${scope?` data-scope="${scope}"`:''}>
     <td class="mono-strong"><span class="carrier-caret">▸</span>${o.carrier}</td>
     <td class="r num">${o.n}</td>
     <td class="r num">${fmt$(o.pay)}</td>
@@ -2710,24 +2757,13 @@ function carrierRowHtml(o){
     <td class="r num dim">${fmtNum(o.avgMiles)}</td>
     <td class="r num">$${o.dpm.toFixed(2)}</td>
     <td>${isNew?'<span class="chip chip-gold">New</span>':'<span class="chip chip-silver">Established</span>'}</td>
+    <td>${permitChipsHtml(o.carrier)}</td>
     <td class="r">${emailButtonHtml(o.carrier)}</td>
-    </tr><tr class="detail-row hide" id="${targetId}"><td colspan="8"></td></tr>`;
+    </tr><tr class="detail-row hide" id="${targetId}"><td colspan="9"></td></tr>`;
 }
-function renderCarrierSearch(){
-  const q = ($('#carrierSearch').value||'').toLowerCase().trim();
-  let arr = window.__carrierArrAll || [];
-  if(q) arr = arr.filter(o=>o.carrier.toLowerCase().includes(q));
-  arr = arr.slice(0,200);
-  $('#tblCarrierSearch tbody').innerHTML = arr.map(carrierRowHtml).join('')
-    || `<tr><td colspan="8" class="empty-state">No matching carriers</td></tr>`;
-  wireCarrierExpand('#tblCarrierSearch tbody');
-  $('#carrierSearchNote').textContent = `Showing ${Math.min(arr.length,200)} of ${(window.__carrierArrAll||[]).length} carriers in scope${q?' matching “'+q+'”':''}`;
-}
-$('#carrierSearch').addEventListener('input', renderCarrierSearch);
-
-function renderCarriers(){
-  const rows = filteredRows(); // full filters — same scope as the headline totals
-  const t = totals(rows);
+/* Aggregates carriers from a set of rows — shared by the Top 20 table (all
+   rows in scope) and the lane search (rows on matching lanes only). */
+function aggregateCarriers(rows){
   const byCarrier = {};
   rows.forEach(r=>{
     const c = DATA.carriers[r[R.ca]];
@@ -2735,8 +2771,62 @@ function renderCarriers(){
     const o = byCarrier[c];
     o.n++; o.pay+=r[R.cost]; o.miles+=r[R.mi];
   });
-  const carrierArr = Object.values(byCarrier).map(o=>({...o, avgPay:o.pay/o.n, avgMiles:o.miles/o.n, dpm: o.miles? o.pay/o.miles : 0}));
-  carrierArr.sort((a,b)=>b.n-a.n);
+  return Object.values(byCarrier).map(o=>({...o, avgPay:o.pay/o.n, avgMiles:o.miles/o.n, dpm: o.miles? o.pay/o.miles : 0})).sort((a,b)=>b.n-a.n);
+}
+function carrierLaneSearchActive(){
+  return !!(($('#carrierSearchOrigin').value||'').trim() || ($('#carrierSearchDest').value||'').trim());
+}
+/* Rows behind the carrier search table: the current filter scope, narrowed
+   to lanes matching the Origin / Destination boxes when either is filled.
+   Origin matches only the departure half of the lane and Destination only
+   the arrival half, same as the Lanes & Rates search. */
+function carrierSearchRows(){
+  const rows = filteredRows();
+  if(!carrierLaneSearchActive()) return rows;
+  const qo = ($('#carrierSearchOrigin').value||'').toLowerCase().trim();
+  const qd = ($('#carrierSearchDest').value||'').toLowerCase().trim();
+  const laneOk = {};
+  return rows.filter(r=>{
+    const lane = DATA.lanes[r[R.ln]];
+    if(!(lane in laneOk)){
+      const [o, d] = splitLane(lane).map(s=>s.toLowerCase());
+      laneOk[lane] = (!qo || o.includes(qo)) && (!qd || d.includes(qd));
+    }
+    return laneOk[lane];
+  });
+}
+function renderCarrierSearch(){
+  const q = ($('#carrierSearch').value||'').toLowerCase().trim();
+  const qo = ($('#carrierSearchOrigin').value||'').trim();
+  const qd = ($('#carrierSearchDest').value||'').trim();
+  const laneActive = carrierLaneSearchActive();
+  // with a lane search, totals are for the matching lanes only — rebuild the
+  // carrier list and the drill-down map from just those rows
+  let arr, total;
+  if(laneActive){
+    const rows = carrierSearchRows();
+    arr = aggregateCarriers(rows);
+    window.__carrierLaneMapSearch = buildCarrierLaneMap(rows);
+  } else {
+    arr = window.__carrierArrAll || [];
+    window.__carrierLaneMapSearch = null;
+  }
+  total = arr.length;
+  if(q) arr = arr.filter(o=>o.carrier.toLowerCase().includes(q));
+  arr = arr.slice(0,200);
+  $('#tblCarrierSearch tbody').innerHTML = arr.map(o=>carrierRowHtml(o,'search')).join('')
+    || `<tr><td colspan="9" class="empty-state">No matching carriers</td></tr>`;
+  wireCarrierExpand('#tblCarrierSearch tbody');
+  const terms = [qo?'origin “'+qo+'”':'', qd?'destination “'+qd+'”':'', q?'“'+q+'”':''].filter(Boolean).join(', ');
+  const basis = laneActive ? 'carriers on matching lanes (totals for those loads only)' : 'carriers in scope';
+  $('#carrierSearchNote').textContent = `Showing ${Math.min(arr.length,200)} of ${total} ${basis}${terms?' matching '+terms:''}`;
+}
+['carrierSearch','carrierSearchOrigin','carrierSearchDest'].forEach(id=>$('#'+id).addEventListener('input', renderCarrierSearch));
+
+function renderCarriers(){
+  const rows = filteredRows(); // full filters — same scope as the headline totals
+  const t = totals(rows);
+  const carrierArr = aggregateCarriers(rows);
   window.__carrierArrAll = carrierArr;
 
   // "As of" reference point for the New/Established distinction — the most
@@ -2755,20 +2845,11 @@ function renderCarriers(){
   $('#kOneOffPct').textContent = t.n ? fmtPct(oneOffLoads/t.n) + ` (${fmtNum(oneOffLoads)} of ${fmtNum(t.n)})` : '—';
 
   // lane breakdown per carrier, for the click-to-expand drill-down — same filtered scope/period
-  const carrierLaneMap = {};
-  rows.forEach(r=>{
-    const c = DATA.carriers[r[R.ca]], lane = DATA.lanes[r[R.ln]];
-    if(!carrierLaneMap[c]) carrierLaneMap[c] = {};
-    if(!carrierLaneMap[c][lane]) carrierLaneMap[c][lane] = {lane, n:0, miles:0, rev:0, cost:0, margin:0, lastShip:null};
-    const o = carrierLaneMap[c][lane];
-    o.n++; o.miles += r[R.mi]; o.rev += r[R.rev]; o.cost += r[R.cost]; o.margin += r[R.mgn];
-    if(!o.lastShip || r[R.sd]>o.lastShip) o.lastShip = r[R.sd];
-  });
-  window.__carrierLaneMap = carrierLaneMap;
+  window.__carrierLaneMap = buildCarrierLaneMap(rows);
 
   carrierRowSeq = 0;
   const top20 = carrierArr.slice(0,20);
-  $('#tblCarriers tbody').innerHTML = top20.map(carrierRowHtml).join('') || `<tr><td colspan="7" class="empty-state">No data in scope</td></tr>`;
+  $('#tblCarriers tbody').innerHTML = top20.map(o=>carrierRowHtml(o)).join('') || `<tr><td colspan="9" class="empty-state">No data in scope</td></tr>`;
   wireCarrierExpand('#tblCarriers tbody');
   renderCarrierSearch();
 
